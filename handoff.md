@@ -36,7 +36,7 @@ Full feature table with evidence classes: `2kfi/open-iw5` → `docs/STATUS.md`.
 | Config discovery (`-config=`, next to exe) | implemented, UNKNOWN in game |
 | `[paths]` self-restart with `+set fs_basepath/fs_game` | implemented, STRONGLY INFERRED |
 | `[dvars]`/`[commands]` via `Cbuf_AddText` after `post_load` | implemented, ordering UNKNOWN |
-| Windows build and config tests | GitHub Actions on `2kfi/open-iw5` (`.github/workflows/build.yml`), artifact `open-iw5-client-win32`; the test gates are `2kfi/open-iw5` → `docs/GATES.md` |
+| Windows build and config tests | GitHub Actions on `2kfi/open-iw5` (`.github/workflows/build.yml`), artifact `open-iw5-client-win32`; first green run `47289946423`; the test gates are `2kfi/open-iw5` → `docs/GATES.md` |
 
 Reverse engineering of `iw5-mod.exe` (standalone build with the engine inside, Special Ops and
 campaign content) is in `iw5c/docs/reverse-engineering/IW5_MOD.md`, with the tools in
