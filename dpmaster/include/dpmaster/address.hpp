@@ -4,12 +4,7 @@
 #include <cstdint>
 #include <string>
 
-#ifdef _WIN32
-#include <winsock2.h>
-#include <ws2tcpip.h>
-#else
-#include <netinet/in.h>
-#endif
+#include "dpmaster/socket_compat.hpp"
 
 namespace dpmaster
 {

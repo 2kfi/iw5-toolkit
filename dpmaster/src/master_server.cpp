@@ -9,15 +9,9 @@
 #include <thread>
 
 #ifdef _WIN32
-#include <winsock2.h>
-#include <ws2tcpip.h>
-#pragma comment(lib, "ws2_32.lib")
 using socket_length_t = int;
 #else
-#include <arpa/inet.h>
 #include <fcntl.h>
-#include <sys/socket.h>
-#include <unistd.h>
 using socket_length_t = socklen_t;
 #endif
 
@@ -61,14 +55,16 @@ namespace dpmaster
 		}
 #endif
 
+		ensure_network_stack();
+
 		Address bind_address{};
 		if (!Address::parse(this->config_.bind_address, this->config_.port, bind_address, error))
 		{
 			return false;
 		}
 
-		this->socket_ = static_cast<int>(::socket(AF_INET, SOCK_DGRAM, 0));
-		if (this->socket_ < 0)
+		this->socket_ = ::socket(AF_INET, SOCK_DGRAM, 0);
+		if (this->socket_ == invalid_socket)
 		{
 			if (error) *error = "cannot create UDP socket";
 			return false;
@@ -86,7 +82,7 @@ namespace dpmaster
 		if (::bind(this->socket_, reinterpret_cast<const sockaddr*>(&bind_address.addr),
 		           sizeof(bind_address.addr)) != 0)
 		{
-			if (error) *error = "cannot bind " + bind_address.to_string() + ": " + std::strerror(errno);
+			if (error) *error = "cannot bind " + bind_address.to_string() + ": " + socket_error_message(last_socket_error());
 			return false;
 		}
 

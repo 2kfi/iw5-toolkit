@@ -1,6 +1,6 @@
 #include "dpmaster/protocol.hpp"
 
-#include <arpa/inet.h>
+#include "dpmaster/socket_compat.hpp"
 
 #include <cstring>
 

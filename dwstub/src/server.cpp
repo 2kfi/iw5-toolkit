@@ -8,17 +8,12 @@
 
 #include "dwstub/inspect.hpp"
 
+#include "dwstub/socket_compat.hpp"
+
 #ifdef _WIN32
-#include <winsock2.h>
-#include <ws2tcpip.h>
-#pragma comment(lib, "ws2_32.lib")
 using socket_length_t = int;
 #else
-#include <arpa/inet.h>
 #include <fcntl.h>
-#include <sys/select.h>
-#include <sys/socket.h>
-#include <unistd.h>
 using socket_length_t = socklen_t;
 #endif
 
@@ -37,7 +32,7 @@ namespace dwstub
 
 		void close_socket(const int fd)
 		{
-			if (fd < 0) return;
+			if (fd == invalid_socket) return;
 #ifdef _WIN32
 			::closesocket(static_cast<SOCKET>(fd));
 #else
@@ -45,11 +40,11 @@ namespace dwstub
 #endif
 		}
 
-		bool make_nonblocking(const int fd)
+		bool make_nonblocking(const socket_t fd)
 		{
 #ifdef _WIN32
 			u_long mode = 1;
-			return ::ioctlsocket(static_cast<SOCKET>(fd), FIONBIO, &mode) == 0;
+			return ::ioctlsocket(fd, FIONBIO, &mode) == 0;
 #else
 			const auto flags = ::fcntl(fd, F_GETFL, 0);
 			return flags >= 0 && ::fcntl(fd, F_SETFL, flags | O_NONBLOCK) == 0;
@@ -74,7 +69,7 @@ namespace dwstub
 
 	struct StubServer::Client
 	{
-		int fd{-1};
+		socket_t fd{invalid_socket};
 		unsigned id{0};
 		std::string peer;
 		std::string buffer;
@@ -94,11 +89,11 @@ namespace dwstub
 	{
 		for (auto& client : this->clients_)
 		{
-			if (!client->closed) close_socket(client->fd);
+			if (!client->closed) dwstub::close_socket(client->fd);
 		}
 		this->clients_.clear();
-		close_socket(this->listen_socket_);
-		this->listen_socket_ = -1;
+		if (this->listen_socket_ != invalid_socket) dwstub::close_socket(this->listen_socket_);
+		this->listen_socket_ = invalid_socket;
 		delete this->capture_log_;
 		this->capture_log_ = nullptr;
 	}
@@ -151,8 +146,10 @@ namespace dwstub
 			return false;
 		}
 
-		this->listen_socket_ = static_cast<int>(::socket(AF_INET, SOCK_STREAM, 0));
-		if (this->listen_socket_ < 0)
+		ensure_network_stack();
+
+		this->listen_socket_ = ::socket(AF_INET, SOCK_STREAM, 0);
+		if (this->listen_socket_ == invalid_socket)
 		{
 			if (error) *error = "cannot create TCP socket";
 			return false;
@@ -171,13 +168,13 @@ namespace dwstub
 		           sizeof(address)) != 0)
 		{
 			if (error) *error = "cannot bind " + this->config_.bind_address + ":" +
-			                     std::to_string(this->config_.port) + ": " + std::strerror(errno);
+			                     std::to_string(this->config_.port) + ": " + socket_error_message(last_socket_error());
 			return false;
 		}
 
 		if (::listen(this->listen_socket_, 8) != 0)
 		{
-			if (error) *error = std::string{"cannot listen: "} + std::strerror(errno);
+			if (error) *error = std::string{"cannot listen: "} + socket_error_message(last_socket_error());
 			return false;
 		}
 
@@ -239,9 +236,8 @@ namespace dwstub
 		{
 			sockaddr_in address{};
 			socket_length_t length = sizeof(address);
-			const auto fd = static_cast<int>(
-				::accept(this->listen_socket_, reinterpret_cast<sockaddr*>(&address), &length));
-			if (fd < 0) return;
+			const auto fd = ::accept(this->listen_socket_, reinterpret_cast<sockaddr*>(&address), &length);
+			if (fd == invalid_socket) return;
 
 			make_nonblocking(fd);
 
@@ -371,7 +367,7 @@ namespace dwstub
 	{
 		if (client.closed) return;
 		client.closed = true;
-		close_socket(client.fd);
+		if (client.fd != invalid_socket) dwstub::close_socket(client.fd);
 		client.fd = -1;
 		if (client.raw) client.raw.close();
 
@@ -385,13 +381,13 @@ namespace dwstub
 		fd_set read_fds;
 		FD_ZERO(&read_fds);
 
-		int max_fd = this->listen_socket_;
+		socket_t max_fd = this->listen_socket_;
 		FD_SET(this->listen_socket_, &read_fds);
 		for (const auto& client : this->clients_)
 		{
 			if (client->closed) continue;
 			FD_SET(client->fd, &read_fds);
-			max_fd = std::max(max_fd, client->fd);
+			max_fd = (std::max)(max_fd, client->fd);
 		}
 
 		timeval timeout{};

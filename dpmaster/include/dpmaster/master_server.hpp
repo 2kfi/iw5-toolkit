@@ -9,6 +9,7 @@
 
 #include "dpmaster/config.hpp"
 #include "dpmaster/registry.hpp"
+#include "dpmaster/socket_compat.hpp"
 
 namespace dpmaster
 {
@@ -39,7 +40,7 @@ namespace dpmaster
 		Config config_;
 		std::ostream& log_;
 		Registry registry_;
-		int socket_{-1};
+		socket_t socket_{invalid_socket};
 		std::uint16_t bound_port_{};
 		std::atomic<bool> stop_{false};
 

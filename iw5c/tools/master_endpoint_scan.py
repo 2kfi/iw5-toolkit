@@ -113,6 +113,9 @@ def main() -> int:
     if len(sys.argv) < 2:
         print(__doc__)
         return 2
+    if "--help" in sys.argv or "-h" in sys.argv:
+        print(__doc__)
+        return 0
     path = Path(sys.argv[1])
     pe = PE(path)
     sites = scan(pe)

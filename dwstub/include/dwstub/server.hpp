@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "dwstub/config.hpp"
+#include "dwstub/socket_compat.hpp"
 
 namespace dwstub
 {
@@ -54,7 +55,7 @@ namespace dwstub
 
 		Config config_;
 		std::ostream& log_;
-		int listen_socket_{-1};
+		socket_t listen_socket_{invalid_socket};
 		std::uint16_t bound_port_{0};
 		bool stop_{false};
 		std::ofstream* capture_log_{nullptr};

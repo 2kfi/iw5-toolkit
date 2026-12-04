@@ -124,6 +124,9 @@ def hexdump(pe: PE, va: int, length: int) -> str:
 
 
 def main() -> int:
+    if "--help" in sys.argv or "-h" in sys.argv:
+        print(__doc__)
+        return 0
     if len(sys.argv) < 3:
         print(__doc__)
         return 2
