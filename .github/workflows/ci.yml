@@ -1,0 +1,55 @@
+name: Build and test
+
+on:
+  push:
+    branches:
+      - "*"
+  pull_request:
+    branches:
+      - "*"
+    types: [opened, synchronize, reopened]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: ${{ matrix.component }} on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        component: [iw5c, dpmaster, dwstub]
+    steps:
+      - name: Check out files
+        uses: actions/checkout@v4
+
+      - name: Configure
+        run: cmake -S ${{ matrix.component }} -B build/${{ matrix.component }} -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build build/${{ matrix.component }} --config Release -j
+
+      - name: Test
+        run: ctest --test-dir build/${{ matrix.component }} --build-config Release --output-on-failure
+
+  docs:
+    name: Documentation gate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out files
+        uses: actions/checkout@v4
+
+      - name: Check the documentation
+        run: |
+          python3 iw5c/tools/check_docs.py
+          python3 iw5c/tools/check_docs.py --self-test
+
+      - name: Check the reverse engineering tools
+        run: |
+          python3 iw5c/tools/pe_map.py --help > /dev/null
+          python3 iw5c/tools/master_endpoint_scan.py --help > /dev/null
+          python3 iw5c/tools/dvar_names.py --help > /dev/null
