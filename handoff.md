@@ -28,15 +28,21 @@ Full feature table with evidence classes: `2kfi/open-iw5` → `docs/STATUS.md`.
 | --- | --- |
 | INI parser, validation, quoting, duplicates, escaping | CONFIRMED — `tests/run_tests.sh` passes |
 | `[client] mode`, `[paths]`, `[dvars]`, `[commands]` parsing | CONFIRMED — unit tests |
+| `[master] endpoint` and `[steam] api` parsing | CONFIRMED — unit tests |
+| Master endpoint override (patch the engine's endpoint builder) | implemented; CONFIRMED against the supplied `iw5-mod.exe` — the scanner finds the builder at `0xa71b693` and the patch resolves to the configured address; in-game effect UNKNOWN |
+| External `steam_api.dll` (SAPIE) used instead of the built-in API | implemented, UNKNOWN in game |
 | Mode precedence (CLI > config > launcher) | implemented, UNKNOWN in game |
 | Config discovery (`-config=`, next to exe) | implemented, UNKNOWN in game |
 | `[paths]` self-restart with `+set fs_basepath/fs_game` | implemented, STRONGLY INFERRED |
 | `[dvars]`/`[commands]` via `Cbuf_AddText` after `post_load` | implemented, ordering UNKNOWN |
-| `open-iw5-config-tests` (Win32 MSVC test project) | added to `premake5.lua`, never built |
-| Master endpoint override | deliberately not implemented — endpoint is an IP literal at `0xa71b66d` |
+| Windows build and config tests | GitHub Actions on `2kfi/open-iw5` (`.github/workflows/build.yml`), artifact `open-iw5-client-win32` |
 
-Blockers, all environmental: no Windows runtime or Wine, premake version mismatch, uninitialized
-`deps/` submodules, and the engine binary must sit in the current working directory with SHA-256
+Reverse engineering of `iw5-mod.exe` (standalone build with the engine inside, Special Ops and
+campaign content) is in `iw5c/docs/reverse-engineering/IW5_MOD.md`, with the tools in
+`iw5c/tools/` (`pe_map.py`, `master_endpoint_scan.py`, `dvar_names.py`).
+
+Blockers, all environmental: no Windows runtime or Wine locally, premake version mismatch, and the
+engine binary must sit in the current working directory with SHA-256
 `f271c305117b79242e254e9f64bd5aa2993cac8e57975243ebd44cd576418d20`.
 
 ## Server fork (verified)
@@ -157,18 +163,28 @@ cd open-iw5-fork && tests/run_tests.sh
 Client first — everything here is blocked on a Windows runtime, so start it as soon as one is
 available:
 
-1. Build `open-iw5-fork` on Windows per `docs/BUILD_WINDOWS.md`; fix compile errors, especially the
-   new `client_config*` files and `main.cpp`.
+1. Build `open-iw5-fork` on Windows: the GitHub Actions workflow on `2kfi/open-iw5` does this and
+   uploads `open-iw5-client-win32`; fix compile errors, especially the new `client_config*` and
+   `master_endpoint*` files and `main.cpp`.
 2. Run `open-iw5-config-tests.exe` from the repo root.
 3. Smoke-test `-multiplayer` + `[client] mode`, then a `[paths]` mod folder; use open-iw5's `path`
    console command to prove the search path includes the mod. Record the result in
    `2kfi/open-iw5` → `docs/STATUS.md` and `docs/CONFIG.md`, and change the evidence class if
    observed.
+4. Smoke-test `[master] endpoint` against a local master server (`2kfi/master-server` or
+   `dpmaster/`): the client should list the private server instead of the public one.
+5. Smoke-test `[steam] api` with SAPIE's `steam_api.dll` and `sapie_server.txt`.
+
+SP content, still open:
+
+6. Work out how the engine mounts the Special Ops and campaign DLC (see
+   `iw5c/docs/reverse-engineering/IW5_MOD.md`, open questions 1 and 2) and turn it into
+   `[paths]`/`[dvars]` support so SP can host `so_survival` and the campaign.
 
 Server side, in parallel (no Windows needed):
 
-4. Exercise the fork's multi-packet `getservers` path with `AW_MAX_SERVERS_PER_IP=0`.
-5. Capture the bdAuth handshake with `dwstub/` and update the framing hypothesis.
+7. Exercise the fork's multi-packet `getservers` path with `AW_MAX_SERVERS_PER_IP=0`.
+8. Capture the bdAuth handshake with `dwstub/` and update the framing hypothesis.
 
 ## Scope boundaries
 

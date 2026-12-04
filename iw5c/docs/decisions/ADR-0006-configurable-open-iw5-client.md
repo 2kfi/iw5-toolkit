@@ -23,9 +23,10 @@ Fork open-iw5 into `open-iw5-fork/` on branch `rea-client` (published as
 - `[dvars]` and `[commands]` queued into the engine command buffer after modules load,
 - portable parser tests and an optional Windows test project.
 
-Do not add a master-endpoint override. The endpoint is built as an IP literal in the stock engine
-(`0xa71b66d`), and `net_masterServerPort` is not consumed there; a config key would imply a
-capability that does not exist.
+Do not add a master-endpoint override *to the stock client*. The endpoint is built as an IP literal
+in the stock engine (`0xa71b66d`), and `net_masterServerPort` is not consumed there; a config key
+would imply a capability that does not exist. ADR-0007 adds the override to the fork, where the
+builder can be rewritten in memory.
 
 ## Consequences
 
