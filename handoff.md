@@ -30,12 +30,13 @@ Full feature table with evidence classes: `2kfi/open-iw5` → `docs/STATUS.md`.
 | `[client] mode`, `[paths]`, `[dvars]`, `[commands]` parsing | CONFIRMED — unit tests |
 | `[master] endpoint` and `[steam] api` parsing | CONFIRMED — unit tests |
 | Master endpoint override (patch the engine's endpoint builder) | implemented; CONFIRMED against the supplied `iw5-mod.exe` — the scanner finds the builder at `0xa71b693` and the patch resolves to the configured address; in-game effect UNKNOWN |
+| Steam master-server interface speaks the DP master protocol | implemented (heartbeat → getinfo challenge → infoResponse); portable protocol tests pass; in-game effect UNKNOWN |
 | External `steam_api.dll` (SAPIE) used instead of the built-in API | implemented, UNKNOWN in game |
 | Mode precedence (CLI > config > launcher) | implemented, UNKNOWN in game |
 | Config discovery (`-config=`, next to exe) | implemented, UNKNOWN in game |
 | `[paths]` self-restart with `+set fs_basepath/fs_game` | implemented, STRONGLY INFERRED |
 | `[dvars]`/`[commands]` via `Cbuf_AddText` after `post_load` | implemented, ordering UNKNOWN |
-| Windows build and config tests | GitHub Actions on `2kfi/open-iw5` (`.github/workflows/build.yml`), artifact `open-iw5-client-win32` |
+| Windows build and config tests | GitHub Actions on `2kfi/open-iw5` (`.github/workflows/build.yml`), artifact `open-iw5-client-win32`; the test gates are `2kfi/open-iw5` → `docs/GATES.md` |
 
 Reverse engineering of `iw5-mod.exe` (standalone build with the engine inside, Special Ops and
 campaign content) is in `iw5c/docs/reverse-engineering/IW5_MOD.md`, with the tools in
