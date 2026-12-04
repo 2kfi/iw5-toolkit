@@ -110,12 +110,86 @@ Names relevant to this project:
 `so_survival`, plus `maps/_specialops`, `maps/_specialops_code` and
 `maps/_specialops_battlechatter`.
 
-**CONFIRMED** — `campaign` and `so_campaign` are present, and `maps/_specialops*` are the map
-prefixes. `raid` and `so_coop` do not occur; the co-op gametype in this build is `so_survival`.
+**CONFIRMED** — the asset roots of the Special Ops co-op gametype are present:
+`maps/_so_survival`, `maps/_so_survival_code`, `maps/_so_survival_ai`, `maps/_so_survival_perks`,
+`maps/_so_survival_loot`, `maps/_so_survival_armory`, `maps/_so_survival_challenge`,
+`maps/_so_survival_dialog`, plus per-map precache entries
+`so_survival_mp_{alpha,paris,bootleg,bravo,carbon,dome,exchange,hardhat,interchange,lambeth,
+mogadishu,plaza2,radar,seatown,underground,village,italy,park}_precache`.
+
+**CONFIRMED** — the gametype is selected with the **client dvar `g_gametype`** (string, pool slot
+`0xa4022dc`, code xrefs `0xa71c881` and `0xa71d68d`). The dedicated server uses `gametype`
+instead, and there is no `so_gametype` dvar in either binary.
 
 **UNKNOWN** — how the engine mounts the DLC content at runtime. The candidate mechanisms visible in
 the strings are the `dlc` folder next to the game data, the `party_*_dlc_search_timer` family and
 `ui_showDLCMaps`. Nothing here has been observed running.
+
+### DLC mounting is a server-side mechanism
+
+**CONFIRMED** — the dedicated server has a full DLC zone machinery that the client does **not**
+have:
+
+| String | Server VA | Xref |
+| --- | --- | --- |
+| `zone\dlc\` | `0x780780` | `0x539374` |
+| `zone\%s\` (base zone, selected by `fs_game`) | `0x78078c` | `0x539384` |
+| `DLC_%d` | `0x77f750` | `0x52f567` |
+| `.sdm` (DLC manifest) | `0x77f764` | `0x52f164` |
+| `DLC verification failed. '%s' size mismatch %d vs %d` | `0x77f8b0` | – |
+| `DLC verification failed. '%s' crc mismatch expected(%lld) vs actual(%lld)` | `0x77f8e8` | – |
+
+The server resolves a `<base>%d.sdm` manifest against a map-pack table at `0x7662c0`
+(`mp_bootleg`, `mp_bravo`, `mp_carbon`, … `mp_terminal_cls` with DLC masks), then size- and
+CRC-checks every file below `zone\dlc\`.
+
+**CONFIRMED** — the client image contains none of those literals. Its content paths are fastfile
+formats only: `%s\%s%s.ff` (`0xa596508`, xref `0xa7161fd`) and `%s\%s\%s.ff` (`0xa596514`, xref
+`0xa7161ad`), composed from `fs_basepath` and `fs_game`.
+
+Consequence: in the client, DLC content has to be present in the normal file-system tree
+(`<fs_basepath>\<fs_game>\...`), not in a separate DLC zone. That is why `[paths]` is the lever for
+Special Ops content.
+
+## 4a. Console and LAN in the SP build
+
+**CONFIRMED** — the SP build has the developer console (`console_sp.log` xref `0xa715730`,
+`console_mp.log` xref `0xa71572b`, the `con_*` dvars, and the hint string *"press shift+tilde to
+open full console"* at `0xa596678`). There is **no** `Sys_ShowConsole` symbol in either binary, so
+the console must not be looked up by that name.
+
+**CONFIRMED** — the SP build has **no console `connect` or `openLan` command**: the only `connect`
+literal is the Winsock symbol (`0xa592058`, xref `0xa7015a2`), and no `openLan`/`lan` literal
+exists. The dedicated server, in contrast, has a `connect`/`disconnect`/`record`/`demo` command list
+(`0x77126f`).
+
+**CONFIRMED** — LAN-relevant dvars that do exist in the client: `net_port` (`0xa404450`), `net_ip`
+(`0xa402d48`), `net_queryPort` (`0xa402e7c`), `sv_maxclients` (`0xa4038a0`),
+`sv_allowClientConsole` (`0xa4035f0`), `cl_connectionAttempts` (`0xa402a28`),
+`cl_connectTimeout` (`0xa403144`), `net_socks*` for a proxy. There is no `net_maxclients`, `sv_lan`
+or `dedicated` dvar in the client.
+
+**CONFIRMED** — the Steam/party path exists in the client: `CL_CoOpSendConnectRequest`
+(`0xa591690`, xref `0xa6fc82c`) and the `party_*` dvars.
+
+**UNKNOWN** — whether Special Ops co-op can be joined over a LAN address, and whether the UI has a
+hidden LAN browser. Both need a runtime test with two clients.
+
+## 4b. Build shape of `iw5-mod.exe`
+
+**CONFIRMED** — the file embeds an open-iw5-style loader that loads `iw5mp_server.exe`
+(xref `0xa6f1b9a`), compares it against the hard-coded SHA-256
+`F271C305117B79242E254E9F64BD5AA2993CAC8E57975243EBd44CD576418D20` (compare at `0xa6f1be4`) and
+applies an embedded binary delta (`XVER2`/`XDELTA3` in RCDATA 306/307/308) to rebuild the client
+image inside the 160 MB `.payload` region.
+
+**CONFIRMED** — the file also contains a *client* engine image statically (client `.rdata` in
+`.clr`, executable code in `.main`, the client name pool in `.cld`): 40 sampled 32-byte windows of
+the server's `.text` are 0/40 present in `iw5-mod.exe`.
+
+**UNKNOWN** — whether the standalone startup path uses the loader (and therefore needs
+`iw5mp_server.exe` next to the client) or boots the embedded client image directly. The loader is
+only reached through an indirect call, so this needs a runtime trace.
 
 ## 5. What a modded build gets wrong
 
@@ -128,14 +202,16 @@ the strings are the `dlc` folder next to the game data, the `party_*_dlc_search_
 
 ## 6. Open questions
 
-1. Does the engine read the `dlc` folder from `fs_basepath`, and what exactly does a DLC pack need
-   to contain for `so_survival` and the campaign to appear?
+1. How does the client mount Special Ops content at runtime? The client has no `zone\dlc\` + `.sdm`
+   machinery (the server does), so the content most likely has to be in the `fs_basepath`/`fs_game`
+   tree — needs a runtime check.
 2. Does `specialops` need to be set before the filesystem initializes (like `fs_game`), or can it
    be a queued `seta`?
-3. Does the in-game console (`Sys_ShowConsole`, already called by open-iw5) expose `connect` in the
-   SP build, and is the LAN path the same as in MP?
-4. Which Steam interface does the retail engine use for the server browser, and does SAPIE's
-   `steam_api.dll` cover it?
+3. The SP build has no console `connect` command. Which engine function starts a client connection
+   to a raw address, so the host can add one?
+4. Can Special Ops co-op be joined over a LAN address, or is the Steam/party path the only one?
+5. Does the standalone startup path of `iw5-mod.exe` use the `iw5mp_server.exe` loader, or does it
+   boot the embedded client image directly?
 
 ## 7. Tools
 
