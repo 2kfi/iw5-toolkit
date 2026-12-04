@@ -156,12 +156,29 @@ Special Ops content.
 **CONFIRMED** — the SP build has the developer console (`console_sp.log` xref `0xa715730`,
 `console_mp.log` xref `0xa71572b`, the `con_*` dvars, and the hint string *"press shift+tilde to
 open full console"* at `0xa596678`). There is **no** `Sys_ShowConsole` symbol in either binary, so
-the console must not be looked up by that name.
+the console must not be looked up by that name. open-iw5 opens it by engine address
+(`Sys_ShowConsole` at `0x470AF0` for SP and `0x5CF590` for MP in the retail images).
 
-**CONFIRMED** — the SP build has **no console `connect` or `openLan` command**: the only `connect`
-literal is the Winsock symbol (`0xa592058`, xref `0xa7015a2`), and no `openLan`/`lan` literal
-exists. The dedicated server, in contrast, has a `connect`/`disconnect`/`record`/`demo` command list
-(`0x77126f`).
+**CONFIRMED** — the SP build **does** have a console `connect` command. The earlier conclusion that
+it did not was an artefact of searching for plaintext strings: the command names live in the
+engine's name pool, not next to the handlers.
+
+| Item | Value |
+| --- | --- |
+| `connect` name | pool slot `0xa4038d8` (the same slot family as `disconnect` at `0xa403a1c`) |
+| `connect <ip> [port]` handler | VA `0xa6fc76b` in this build |
+| Address parser | engine VA `0x55ca40`, reached through the slot at `0xa41f9a4` (written at `0xa6ee1c8`) |
+| Parser signature | `bool Parse(const char* str, netadr_t* out)`; `netadr_t` = `{int type; uint8 ip[4]; uint16 port;}` with the port in network order |
+| Engine socket connect | through the slot `0xa41fc60` (engine `0x5503d0`) |
+| Failure message | `I don't understand the address %s` (`0xa5916d4`) |
+
+The handler reads its arguments from the engine's command argument frame (`0xa41fad8`), parses the
+address with the engine parser and starts the connection. A second path (`0xa71c5c3`) connects by
+address string, and a third (`0xa71c69c`) takes a prepared 24-byte address block.
+
+**CONFIRMED** — the dedicated server has its own `connect` command (dispatch at `0x4fe0be`, handler
+at `0x4fe4c0`, default port 20540). None of those addresses exist in the client file: the client's
+game-connect code lives in the runtime engine image.
 
 **CONFIRMED** — LAN-relevant dvars that do exist in the client: `net_port` (`0xa404450`), `net_ip`
 (`0xa402d48`), `net_queryPort` (`0xa402e7c`), `sv_maxclients` (`0xa4038a0`),
@@ -170,10 +187,10 @@ exists. The dedicated server, in contrast, has a `connect`/`disconnect`/`record`
 or `dedicated` dvar in the client.
 
 **CONFIRMED** — the Steam/party path exists in the client: `CL_CoOpSendConnectRequest`
-(`0xa591690`, xref `0xa6fc82c`) and the `party_*` dvars.
+(`0xa591690`, wrapper `0xa6fc81f` tail-jumping to engine `0x41a000`).
 
-**UNKNOWN** — whether Special Ops co-op can be joined over a LAN address, and whether the UI has a
-hidden LAN browser. Both need a runtime test with two clients.
+**UNKNOWN** — whether Special Ops co-op can be joined over a LAN address, and whether the peer-info
+path yields a playable session. Both need a runtime test with two clients.
 
 ## 4b. Build shape of `iw5-mod.exe`
 
@@ -207,10 +224,9 @@ only reached through an indirect call, so this needs a runtime trace.
    tree — needs a runtime check.
 2. Does `specialops` need to be set before the filesystem initializes (like `fs_game`), or can it
    be a queued `seta`?
-3. The SP build has no console `connect` command. Which engine function starts a client connection
-   to a raw address, so the host can add one?
-4. Can Special Ops co-op be joined over a LAN address, or is the Steam/party path the only one?
-5. Does the standalone startup path of `iw5-mod.exe` use the `iw5mp_server.exe` loader, or does it
+3. Does the console `connect` command work in singleplayer, and can a Special Ops co-op session be
+   joined over a LAN address, or is the Steam/party path the only one?
+4. Does the standalone startup path of `iw5-mod.exe` use the `iw5mp_server.exe` loader, or does it
    boot the embedded client image directly?
 
 ## 7. Tools
