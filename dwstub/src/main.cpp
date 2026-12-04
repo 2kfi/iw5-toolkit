@@ -1,0 +1,125 @@
+#include <csignal>
+#include <cstdlib>
+#include <iostream>
+#include <string>
+
+#include "dwstub/config.hpp"
+#include "dwstub/server.hpp"
+
+namespace
+{
+	dwstub::StubServer* active_server = nullptr;
+
+	void handle_signal(int)
+	{
+		if (active_server) active_server->stop();
+	}
+
+	void print_usage()
+	{
+		std::cout <<
+			"dwstub - Demonware-plane traffic observer (capture only, no handshake implemented)\n"
+			"\n"
+			"Usage: dwstub [options]\n"
+			"  --config <path>   INI configuration file (default: ./dwstub.ini if present)\n"
+			"  --port <port>     Override the TCP port from the configuration\n"
+			"  --print-config    Print the effective configuration and exit\n"
+			"  --version         Print the version and exit\n"
+			"  --help            Print this help and exit\n";
+	}
+}
+
+int main(const int argc, char** argv)
+{
+	dwstub::Config config{};
+	std::string config_path;
+	bool print_config = false;
+	std::uint16_t port_override = 0;
+
+	for (int i = 1; i < argc; ++i)
+	{
+		const std::string arg = argv[i];
+		if (arg == "--help" || arg == "-h")
+		{
+			print_usage();
+			return 0;
+		}
+		if (arg == "--version")
+		{
+			std::cout << "dwstub 0.1.0\n";
+			return 0;
+		}
+		if (arg == "--print-config")
+		{
+			print_config = true;
+			continue;
+		}
+		if (arg == "--config" && i + 1 < argc)
+		{
+			config_path = argv[++i];
+			continue;
+		}
+		if (arg == "--port" && i + 1 < argc)
+		{
+			char* end = nullptr;
+			const auto value = std::strtol(argv[++i], &end, 10);
+			if (!end || *end != '\0' || value <= 0 || value > 65535)
+			{
+				std::cerr << "error: --port requires 1..65535\n";
+				return 2;
+			}
+			port_override = static_cast<std::uint16_t>(value);
+			continue;
+		}
+
+		std::cerr << "error: unknown argument '" << arg << "'\n";
+		print_usage();
+		return 2;
+	}
+
+	if (!config_path.empty())
+	{
+		std::string error;
+		if (!dwstub::Config::load(config_path, config, &error))
+		{
+			std::cerr << "error: " << error << '\n';
+			return 2;
+		}
+	}
+	else
+	{
+		std::string error;
+		if (dwstub::Config::load("dwstub.ini", config, &error))
+		{
+			std::cout << "[info] loaded dwstub.ini\n";
+		}
+	}
+
+	if (port_override != 0) config.port = port_override;
+
+	if (print_config)
+	{
+		std::cout << config.describe() << '\n';
+		return 0;
+	}
+
+	dwstub::StubServer server{config, std::cout};
+	active_server = &server;
+
+	std::string error;
+	if (!server.start(&error))
+	{
+		std::cerr << "error: " << error << '\n';
+		return 1;
+	}
+
+	std::signal(SIGINT, handle_signal);
+	std::signal(SIGTERM, handle_signal);
+
+	std::cout << "[info] ready - press Ctrl+C to stop\n";
+	server.run();
+
+	std::cout << "[info] shutting down\n";
+	active_server = nullptr;
+	return 0;
+}

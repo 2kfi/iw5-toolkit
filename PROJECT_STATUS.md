@@ -1,0 +1,66 @@
+# REA-IW5 — Project status
+
+Updated: 2026-12-04
+
+## Current objective
+
+Deliver (a) a configurable IW5 client configuration toolchain under `iw5c/` and
+(b) a compatible, self-hosted service implementation under `dpmaster/`, with the
+protocol boundaries established from binary and source evidence. The Demonware plane has a
+capture-only observer under `dwstub/`; no Demonware service is claimed.
+
+## Completed work
+
+| Area | State | Evidence |
+| --- | --- | --- |
+| Workspace inventory | done | `iw5c/docs/reverse-engineering/INVENTORY.md` |
+| `iw5-mod.exe` identity/imports/sections | done | PE parse via REA + `objdump`; sha256 `f7d93430…` |
+| Master-server protocol (DP / id Tech) | done | `master-server/src/**` (GPLv3, read-only reference) |
+| Demonware client stack present in client | done | RTTI + hostnames in `iw5-mod.exe` |
+| Steam API usage in client | done | dynamic `steam_api.dll` loading strings |
+| SAPIE inspection (branch, protocol, extension points) | done | `2kfi/SAPIE` @ `d4013b4c`, `proto/sapie.proto`, `docs/PROTOCOL.md` |
+| DP master server implementation | done | `dpmaster/` |
+| Client configuration tool + probe | done | `iw5c/` |
+| Unit + loopback integration tests | done | `docs/TESTING.md` in both repos |
+| Cross-binary interop (`dpmaster` + `iw5c probe`) | done | 1 registered server returned with the exact endpoint; see TESTING docs |
+| Demonware capture stub (`dwstub/`) | done | TCP observer, framing probe, canned replies; 3/3 tests pass; docs/FRAMING.md, docs/CAPTURE_RUNBOOK.md |
+| Configurable client fork (`open-iw5-fork/`) | in progress | branch `rea-client`; INI parser + mode/dvar/command wiring + `[paths]` fs_basepath/fs_game forwarding; parser tests pass; MSVC runbook in `open-iw5-fork/docs/BUILD_WINDOWS.md`; client build not run (Windows-only) |
+| Upstream server fork (`master-server-fork/`) | in progress | branch `rea-fork` from `4b2a09a`; 16 defects fixed; 12/12 loopback protocol tests pass; runtime caps; `docs/FORK.md` |
+| Documentation consistency gate | done | `iw5c/tools/check_docs.py`; ctest `docs`, `docs_selftest`; fails on stale endpoint claims and broken index links |
+| Master endpoint resolved | done | `204.216.214.159:20810` from `0xa71b66d`; `iw5c/tools/resolve_endpoint.py` |
+
+## Resolved findings
+
+- The client's master-server endpoint is **`204.216.214.159:20810`**. `0xa71b66d` XORs two
+  16-byte stack blobs into the ASCII IP and formats it with `va("%s:%hu", host, 0x514a)`; the
+  result goes to the engine address parser (`call *0xa41f9a4`). Confirmed statically, reproducible
+  offline with `iw5c/tools/resolve_endpoint.py`; the endpoint was not contacted.
+- `net_masterServerPort` is a registered dvar name but the endpoint builder uses the literal
+  20810, so discovery is not retargetable via that dvar (STRONGLY INFERRED).
+
+## Blockers
+
+- No Windows or Wine runtime in this environment → the Windows binaries cannot be executed, so
+  no client-side runtime verification is possible here. All client-side claims are static.
+- No capture of live Demonware or master-server traffic is permitted (production services are
+  out of scope by instruction), so Demonware wire semantics beyond the open-iw5 reference
+  implementation remain **STRONGLY INFERRED / UNKNOWN**.
+
+## Technical decisions
+
+- ADR-0001 — separate master-server, Demonware and Steam/SAPIE concerns.
+- ADR-0002 — reimplement the DP master protocol rather than copy `master-server/` sources.
+- ADR-0003 — client configuration external to the executable (INI + generated `config_mp.cfg`
+  and hosts block), no binary patching.
+- ADR-0004 — SAPIE integration as a separate sidecar concern, not a Demonware backend.
+
+## Next priorities
+
+1. Build `open-iw5-fork` on Windows, verify mode selection and dvar/command application in game.
+2. Exercise the fork's multi-packet `getservers` path (`AW_MAX_SERVERS_PER_IP=0` with many
+   registrations).
+3. Runtime-verify the stock client against a local master server on Windows/Wine.
+4. Capture the bdAuth handshake with `dwstub/` to replace the reference framing
+   hypothesis with observed framing, then decide if a Demonware service is implementable.
+5. Confirm at runtime the engine parser behind `0xa41f9a4` and whether any later code compares the
+   resolved port against `net_masterServerPort`.
