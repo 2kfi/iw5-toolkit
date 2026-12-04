@@ -24,8 +24,8 @@ capture-only observer under `dwstub/`; no Demonware service is claimed.
 | Unit + loopback integration tests | done | `docs/TESTING.md` in both repos |
 | Cross-binary interop (`dpmaster` + `iw5c probe`) | done | 1 registered server returned with the exact endpoint; see TESTING docs |
 | Demonware capture stub (`dwstub/`) | done | TCP observer, framing probe, canned replies; 3/3 tests pass; docs/FRAMING.md, docs/CAPTURE_RUNBOOK.md |
-| Configurable client fork (`open-iw5-fork/`) | in progress | branch `rea-client`; INI parser + mode/dvar/command wiring + `[paths]` fs_basepath/fs_game forwarding; parser tests pass; MSVC runbook in `open-iw5-fork/docs/BUILD_WINDOWS.md`; client build not run (Windows-only) |
-| Upstream server fork (`master-server-fork/`) | in progress | branch `rea-fork` from `4b2a09a`; 16 defects fixed; 12/12 loopback protocol tests pass; runtime caps; `docs/FORK.md` |
+| Configurable client fork (`open-iw5-fork/`) | in progress | `2kfi/open-iw5`, branch `rea-client` (PR #1); INI parser + mode/dvar/command wiring + `[paths]` fs_basepath/fs_game forwarding; parser tests pass; MSVC runbook in `open-iw5-fork/docs/BUILD_WINDOWS.md`; client build not run (Windows-only) |
+| Upstream server fork (`master-server-fork/`) | in progress | `2kfi/master-server`, branch `rea-fork` (PR #1) from `4b2a09a`; 16 defects fixed; 12/12 loopback protocol tests pass; runtime caps; `docs/FORK.md` |
 | Documentation consistency gate | done | `iw5c/tools/check_docs.py`; ctest `docs`, `docs_selftest`; fails on stale endpoint claims and broken index links |
 | Master endpoint resolved | done | `204.216.214.159:20810` from `0xa71b66d`; `iw5c/tools/resolve_endpoint.py` |
 
@@ -53,6 +53,14 @@ capture-only observer under `dwstub/`; no Demonware service is claimed.
 - ADR-0003 — client configuration external to the executable (INI + generated `config_mp.cfg`
   and hosts block), no binary patching.
 - ADR-0004 — SAPIE integration as a separate sidecar concern, not a Demonware backend.
+
+## Repository layout
+
+| Repository | Branch | Contents |
+| --- | --- | --- |
+| `2kfi/iw5-toolkit` | `main` | This repo: `iw5c/`, `dpmaster/`, `dwstub/`, `handoff.md`, `PROJECT_STATUS.md` |
+| `2kfi/master-server` | `rea-fork` | Fork of `alterware/master-server`; PR #1 into `master` |
+| `2kfi/open-iw5` | `rea-client` | Fork of `SammyEnigma/open-iw5`; PR #1 into `master` |
 
 ## Next priorities
 

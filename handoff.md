@@ -118,14 +118,18 @@ executed: there is no Windows runtime, MSVC or Wine in this workspace.
 ## Commands
 
 ```bash
-# server
+# toolkit (iw5c, dpmaster, dwstub)
+cd iw5-toolkit && python3 iw5c/tools/check_docs.py
+for c in iw5c dpmaster dwstub; do
+  cmake -S $c -B build/$c -DCMAKE_BUILD_TYPE=Release && cmake --build build/$c -j
+  ctest --test-dir build/$c --output-on-failure
+done
+
+# server fork
 cd master-server-fork && python3 tests/integration.py
 
 # client parser tests (Linux/macOS)
 cd open-iw5-fork && tests/run_tests.sh
-
-# docs consistency
-python3 iw5c/tools/check_docs.py
 ```
 
 ## Next steps, in order
