@@ -7,13 +7,10 @@
 #include <string>
 #include <thread>
 
-#ifdef _WIN32
-#include <winsock2.h>
-#else
-#include <arpa/inet.h>
-#include <sys/socket.h>
+#include "dpmaster/socket_compat.hpp"
+
+#ifndef _WIN32
 #include <sys/time.h>
-#include <unistd.h>
 #endif
 
 using namespace dpmaster;
@@ -24,8 +21,10 @@ namespace
 
 	int make_udp_socket(std::uint16_t& bound_port)
 	{
-		const auto fd = static_cast<int>(::socket(AF_INET, SOCK_DGRAM, 0));
-		if (fd < 0) return -1;
+		ensure_network_stack();
+
+		const auto fd = ::socket(AF_INET, SOCK_DGRAM, 0);
+		if (fd == invalid_socket) return -1;
 
 		sockaddr_in local{};
 		local.sin_family = AF_INET;
@@ -45,7 +44,7 @@ namespace
 		return fd;
 	}
 
-	bool receive_packet(const int fd, const Address& expected_from, std::string& out)
+	bool receive_packet(const socket_t fd, const Address& expected_from, std::string& out)
 	{
 		char buffer[4096];
 		sockaddr_in source{};
@@ -62,7 +61,7 @@ namespace
 		return true;
 	}
 
-	bool send_packet(const int fd, const Address& target, const std::string& data)
+	bool send_packet(const socket_t fd, const Address& target, const std::string& data)
 	{
 		return ::sendto(fd, data.data(), static_cast<int>(data.size()), 0,
 		                reinterpret_cast<const sockaddr*>(&target.addr),
@@ -155,13 +154,8 @@ int main()
 	server.stop();
 	if (worker.joinable()) worker.join();
 
-#ifdef _WIN32
-	::closesocket(game_fd);
-	::closesocket(client_fd);
-#else
-	::close(game_fd);
-	::close(client_fd);
-#endif
+	dpmaster::close_socket(game_fd);
+	dpmaster::close_socket(client_fd);
 
 	return test::finish("test_integration");
 }
