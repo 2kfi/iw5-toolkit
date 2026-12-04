@@ -4,10 +4,16 @@ Updated: 2026-12-04
 
 ## Current objective
 
+**Focus on the client.** The server side is verified and stable; the client is the open frontier.
 Deliver (a) a configurable IW5 client configuration toolchain under `iw5c/` and
 (b) a compatible, self-hosted service implementation under `dpmaster/`, with the
 protocol boundaries established from binary and source evidence. The Demonware plane has a
 capture-only observer under `dwstub/`; no Demonware service is claimed.
+
+The client itself lives in [`2kfi/open-iw5`](https://github.com/2kfi/open-iw5) (branch `rea-client`);
+its feature-by-feature status is `docs/STATUS.md` in that repository. The short version: the
+configuration layer is written and parser-tested, the client has never been compiled, so every
+in-game behaviour is still UNKNOWN or STRONGLY INFERRED.
 
 ## Completed work
 
@@ -64,11 +70,20 @@ capture-only observer under `dwstub/`; no Demonware service is claimed.
 
 ## Next priorities
 
-1. Build `open-iw5-fork` on Windows, verify mode selection and dvar/command application in game.
-2. Exercise the fork's multi-packet `getservers` path (`AW_MAX_SERVERS_PER_IP=0` with many
+Client first (all blocked on a Windows runtime):
+
+1. Build `2kfi/open-iw5` on Windows, fix compile errors in `src/utils/client_config*` and
+   `src/main.cpp`, and run `open-iw5-config-tests.exe`.
+2. Verify mode selection, `[paths]` mod mounting (via the engine's `path` command) and
+   `[dvars]`/`[commands]` application in game; promote the matching rows in
+   `2kfi/open-iw5` → `docs/STATUS.md` from UNKNOWN to CONFIRMED.
+
+Server side (no Windows needed):
+
+3. Exercise the fork's multi-packet `getservers` path (`AW_MAX_SERVERS_PER_IP=0` with many
    registrations).
-3. Runtime-verify the stock client against a local master server on Windows/Wine.
-4. Capture the bdAuth handshake with `dwstub/` to replace the reference framing
+4. Runtime-verify the stock client against a local master server on Windows/Wine.
+5. Capture the bdAuth handshake with `dwstub/` to replace the reference framing
    hypothesis with observed framing, then decide if a Demonware service is implementable.
-5. Confirm at runtime the engine parser behind `0xa41f9a4` and whether any later code compares the
+6. Confirm at runtime the engine parser behind `0xa41f9a4` and whether any later code compares the
    resolved port against `net_masterServerPort`.

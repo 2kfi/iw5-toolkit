@@ -15,7 +15,8 @@ but its startup is launcher-driven and has no configuration file.
 
 ## Decision
 
-Fork open-iw5 into `open-iw5-fork/` on branch `rea-client` and add a startup configuration layer:
+Fork open-iw5 into `open-iw5-fork/` on branch `rea-client` (published as
+[2kfi/open-iw5](https://github.com/2kfi/open-iw5)) and add a startup configuration layer:
 
 - an INI file (`iw5-client.ini`, or `-config=<path>`) parsed by a Windows-free parser,
 - `[client] mode` to skip the launcher,
@@ -31,7 +32,8 @@ capability that does not exist.
 - The client gets a repeatable, file-based startup path without touching the engine binary.
 - The configuration is verified only at the parser level. The client is Windows/MSVC-only and no
   Windows runtime exists in this workspace, so mode selection and command application are
-  unverified in game.
+  unverified in game. The feature-by-feature status is tracked in `2kfi/open-iw5` →
+  `docs/STATUS.md`.
 - This fork is a second client tree alongside `iw5c/` (the external configuration tool). They
   answer different needs: `iw5c/` configures the stock client, the fork is a rebuilt client.
 - The endpoint problem stays where the evidence puts it: server-side, not a client setting.

@@ -2,8 +2,9 @@
 
 ## CURRENT STATE (authoritative, 2026-12-04)
 
-Two independent deliverables are working, and the client configuration work is written but not
-built:
+**Current focus: the client.** The server side is verified and stable; the client is the open
+frontier. The client's configuration layer is written and parser-tested, but the client has never
+been compiled, so everything that happens in game is still unverified.
 
 | Tree | GitHub repo | What it is | State |
 | --- | --- | --- | --- |
@@ -12,12 +13,31 @@ built:
 | `dpmaster/` | — | Clean-room DP master server, kept as an independent oracle | 3/3 ctest |
 | `dwstub/` | — | DemonWare framing stub + capture runbook | 3/3 ctest |
 | `master-server-fork/` | `2kfi/master-server` (`rea-fork`) | GPLv3 fork of `alterware/master-server`, branch `rea-fork`, from `4b2a09a` | builds; **12/12** loopback tests |
-| `open-iw5-fork/` | `2kfi/open-iw5` (`rea-client`) | Configurable client fork of open-iw5, branch `rea-client` | parser tests pass; **not built on Windows** |
+| `open-iw5-fork/` | `2kfi/open-iw5` (`rea-client`) | **Focus**: configurable client fork of open-iw5, branch `rea-client` | parser tests pass; **not built on Windows** |
 | `iw5-mod/`, `master-server/`, `open-iw5/` | — | Supplied inputs | unmodified |
 
 Evidence classes used throughout: **CONFIRMED** (observed in the supplied artifact or a test),
 **STRONGLY INFERRED**, **UNKNOWN**. Tests in this repo are unit/loopback tests; nothing here is
 verified in a running game.
+
+## Client status (focus)
+
+Full feature table with evidence classes: `2kfi/open-iw5` → `docs/STATUS.md`.
+
+| Area | State |
+| --- | --- |
+| INI parser, validation, quoting, duplicates, escaping | CONFIRMED — `tests/run_tests.sh` passes |
+| `[client] mode`, `[paths]`, `[dvars]`, `[commands]` parsing | CONFIRMED — unit tests |
+| Mode precedence (CLI > config > launcher) | implemented, UNKNOWN in game |
+| Config discovery (`-config=`, next to exe) | implemented, UNKNOWN in game |
+| `[paths]` self-restart with `+set fs_basepath/fs_game` | implemented, STRONGLY INFERRED |
+| `[dvars]`/`[commands]` via `Cbuf_AddText` after `post_load` | implemented, ordering UNKNOWN |
+| `open-iw5-config-tests` (Win32 MSVC test project) | added to `premake5.lua`, never built |
+| Master endpoint override | deliberately not implemented — endpoint is an IP literal at `0xa71b66d` |
+
+Blockers, all environmental: no Windows runtime or Wine, premake version mismatch, uninitialized
+`deps/` submodules, and the engine binary must sit in the current working directory with SHA-256
+`f271c305117b79242e254e9f64bd5aa2993cac8e57975243ebd44cd576418d20`.
 
 ## Server fork (verified)
 
@@ -134,12 +154,19 @@ cd open-iw5-fork && tests/run_tests.sh
 
 ## Next steps, in order
 
+Client first — everything here is blocked on a Windows runtime, so start it as soon as one is
+available:
+
 1. Build `open-iw5-fork` on Windows per `docs/BUILD_WINDOWS.md`; fix compile errors, especially the
    new `client_config*` files and `main.cpp`.
 2. Run `open-iw5-config-tests.exe` from the repo root.
 3. Smoke-test `-multiplayer` + `[client] mode`, then a `[paths]` mod folder; use open-iw5's `path`
-   console command to prove the search path includes the mod. Record the result in `docs/CONFIG.md`
-   and change the evidence class if observed.
+   console command to prove the search path includes the mod. Record the result in
+   `2kfi/open-iw5` → `docs/STATUS.md` and `docs/CONFIG.md`, and change the evidence class if
+   observed.
+
+Server side, in parallel (no Windows needed):
+
 4. Exercise the fork's multi-packet `getservers` path with `AW_MAX_SERVERS_PER_IP=0`.
 5. Capture the bdAuth handshake with `dwstub/` and update the framing hypothesis.
 

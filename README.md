@@ -23,6 +23,9 @@ bypass, no DRM or anti-cheat circumvention, and no contact with production game 
 | [2kfi/master-server](https://github.com/2kfi/master-server) | `rea-fork` | Maintained fork of `alterware/master-server` (GPLv3) with 16 fixes and runtime server caps |
 | [2kfi/open-iw5](https://github.com/2kfi/open-iw5) | `rea-client` | Configurable client fork of `SammyEnigma/open-iw5` (`iw5-client.ini`: mode, paths, dvars, commands) |
 
+**Current focus is the client** (`2kfi/open-iw5`): its feature-by-feature status is
+`docs/STATUS.md` in that repository, and the project-wide state is `handoff.md` here.
+
 ## Build and test
 
 Each component is an independent CMake project with no third-party dependencies. C++17, POSIX
